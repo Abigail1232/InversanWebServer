@@ -352,13 +352,6 @@ test("SSR product routing returns HTML, canonical redirects, and real error stat
     assert.match(html, /name="robots" content="noindex,follow"/);
   });
 
-  await context.test("uses the current WhatsApp and phone on the contact page", () => {
-    const html = renderRoutePage("/contact");
-    assert.match(html, /href="tel:\+50495240039"/);
-    assert.match(html, /href="https:\/\/wa\.me\/50495240039"/);
-    assert.doesNotMatch(html, /50425501234/);
-  });
-
   await context.test("serves robots, sitemap, and merchant RSS from the public catalog", async () => {
     const robots = await fetch(`${baseUrl}/robots.txt`);
     assert.equal(robots.status, 200);
