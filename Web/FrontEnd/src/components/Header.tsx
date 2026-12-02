@@ -275,7 +275,7 @@ const ShoppingHeader = forwardRef<ShoppingHeaderHandle, ShoppingHeaderProps>(
 
                 <div className="text-right shrink-0">
                   <span className="text-[#027EB1] font-bold text-xs md:text-sm">
-                    Lps {item.precio_detalle?.toLocaleString()}
+                    Por cotizar
                   </span>
 
                   {item.stock_total <= 0 && (

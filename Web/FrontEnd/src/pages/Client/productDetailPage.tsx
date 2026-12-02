@@ -2,21 +2,17 @@ import { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import ProductGallery from '../../components/product/ProductGallery';
 import ProductSpecs from '../../components/product/ProductSpecs';
-import WholesaleBanner from '../../components/product/WholesaleBanner';
 import ProductDescription from '../../components/product/ProductDescription';
 import RelatedProducts from '../../components/product/RelatedProducts';
-import QuantitySelector from '../../components/ui/QuantitySelector';
 import type { RelatedSection } from '../../api/products/productos';
 import type { Product } from '../../types/product';
-import { usePreventDuplicate } from '../../hooks/usePreventDuplicateRequest';
-import { formatPrice } from '../../utils/formatPrice';
 import {
   buildProductSeo,
   buildTireSizeUrl,
   extractProductIdFromSlug,
   getCanonicalProductRedirect,
 } from '../../seo/productSeo';
-import { PUBLIC_SITE_URL } from '../../config/site';
+import { PUBLIC_SITE_URL, WHATSAPP_URL } from '../../config/site';
 import { API_BASE_URL, buildProductImageUrl } from '../../config/api';
 import {
   buildProductStructuredData,
@@ -48,8 +44,6 @@ export default function ProductDetailPage({ initialProduct }: ProductDetailPageP
   );
   const [loading, setLoading] = useState(!initialProduct);
   const [error, setError] = useState<string | null>(null);
-  const [quantity, setQuantity] = useState(1);
-  const [isWholesaleClient, setIsWholesaleClient] = useState(false);
   const [relatedSections, setRelatedSections] = useState<RelatedSection[]>([]);
   const [relatedLoading, setRelatedLoading] = useState(false);
   const [relatedError, setRelatedError] = useState<string | null>(null);
@@ -98,20 +92,6 @@ export default function ProductDetailPage({ initialProduct }: ProductDetailPageP
       }
     };
 
-    const checkWholesaleStatus = async () => {
-      try {
-        const { getPrivilegesUser } = await import('../../api/auth/privileges');
-        const privileges = await getPrivilegesUser();
-        if (cancelled) return;
-        const wholesale = privileges.some((p) =>
-          p.nombre === 'IS_MAYORIST' || p.nombre === 'ALL_ACCESS'
-        );
-        setIsWholesaleClient(wholesale);
-      } catch (err) {
-        if (!cancelled) console.error("Error checking wholesale status:", err);
-      }
-    };
-
     if (
       initialProduct &&
       String(initialProduct.id) === String(productId)
@@ -129,7 +109,6 @@ export default function ProductDetailPage({ initialProduct }: ProductDetailPageP
       void fetchProduct(undefined, true);
       void fetchProduct(selectedBranchId);
     }
-    void checkWholesaleStatus();
     return () => {
       cancelled = true;
     };
@@ -173,7 +152,6 @@ export default function ProductDetailPage({ initialProduct }: ProductDetailPageP
         const data = await getProductoById(Number(productId), id_sucursal);
         if (cancelled || String(data.id) !== String(productId)) return;
         setProduct(data);
-        setQuantity((q) => Math.min(Math.max(1, q), data.stock || 1));
         const related = await getRelatedProducts(Number(productId), id_sucursal);
         if (cancelled) return;
         setRelatedSections(related);
@@ -361,38 +339,6 @@ export default function ProductDetailPage({ initialProduct }: ProductDetailPageP
     };
   }, [isCurrentProduct, product, productId]);
 
-  const handleAddToCart = async () => {
-    if (product) {
-      if (product.stock <= 0) {
-        const { message } = await import('antd');
-        message.warning('Este producto no tiene unidades disponibles en este momento.');
-        return;
-      }
-
-      try {
-        const [{ addToCart }, { message }] = await Promise.all([
-          import('../../api/cart/cart'),
-          import('antd'),
-        ]);
-        const branchStr = localStorage.getItem("selectedBranch");
-        const id_branch = branchStr ? Number(branchStr) : 1;
-
-        const success = await addToCart(id_branch, Number(product.id), quantity);
-
-        if (success) {
-          message.success(`${quantity} ${product.name} agregado(s) al carrito.`);
-        } else {
-          message.error('No se pudo agregar el producto al carrito. Verifique la disponibilidad en su sucursal.');
-        }
-      } catch {
-        const { message } = await import('antd');
-        message.error('Ocurrió un error al intentar agregar al carrito.');
-      }
-    }
-  };
-
-  const { execute: handleAddToCartPrevented, isLoading: isAddingToCart } = usePreventDuplicate(handleAddToCart);
-
   if (loading || (product !== null && !isCurrentProduct)) {
     return <div className="flex items-center justify-center min-h-screen bg-[#f3f4f6]">Cargando...</div>;
   }
@@ -401,10 +347,6 @@ export default function ProductDetailPage({ initialProduct }: ProductDetailPageP
     return <div className="flex items-center justify-center min-h-screen bg-[#f3f4f6] text-red-500">{error || 'Producto no encontrado'}</div>;
   }
 
-  const hasPromotionDiscount = Number(product.discountPercent) > 0;
-  const showStrikethroughPrice =
-    hasPromotionDiscount &&
-    Boolean(product.originalPrice);
   const productHeading = buildProductSeo(product).heading;
 
   return (
@@ -460,25 +402,9 @@ export default function ProductDetailPage({ initialProduct }: ProductDetailPageP
 
               <hr className="border-[#e5e7eb]" />
 
-              {/*el precio*/}
-              <div className="flex flex-col gap-2">
-                <div className="flex items-center gap-3 flex-wrap">
-                  <span className="text-xl md:text-3xl font-bold text-[#027eb1]">
-                    Lps. {formatPrice(product.price)} c/u
-                  </span>
-                </div>
-                {showStrikethroughPrice && (
-                  <p className="text-base md:text-lg text-[#9ca3af] line-through">
-                    Lps. {formatPrice(product.originalPrice!)} c/u
-                  </p>
-                )}
-                {product.promotionText && (
-                  <p className="text-xs md:text-sm text-[#4a4a4a]">{product.promotionText}</p>
-                )}
-                {product.includesVat && (
-                  <p className="text-xs md:text-sm text-[#00a65a]">ISV incluido</p>
-                )}
-              </div>
+              <p className="text-xl md:text-3xl font-bold text-[#027eb1]">
+                Por cotizar
+              </p>
 
               {/*ficha tecnica*/}
               <ProductSpecs specs={product.specs} />
@@ -493,24 +419,14 @@ export default function ProductDetailPage({ initialProduct }: ProductDetailPageP
                 </span>
               </div>
 
-              {/*cantidad*/}
-              <QuantitySelector value={quantity} onChange={setQuantity} max={product.stock} />
-
-              {/*banner mayoreo*/}
-              {product.hasWholesalePrice && isWholesaleClient && <WholesaleBanner isWholesaleClient={true} />}
-
-              {/*Boton agregar al carrito*/}
-              <button
-                onClick={handleAddToCartPrevented}
-                disabled={product.stock <= 0 || isAddingToCart}
-                className={`w-full font-semibold text-sm md:text-base py-3.5 rounded-[10px] flex items-center justify-center gap-2 transition-colors border-0 ${product.stock > 0 && !isAddingToCart
-                  ? "bg-[#027eb1] hover:bg-[#026a96] text-white cursor-pointer"
-                  : "bg-gray-300 text-gray-500 cursor-not-allowed"
-                  }`}
+              <a
+                href={WHATSAPP_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full font-semibold text-sm md:text-base py-3.5 rounded-[10px] flex items-center justify-center gap-2 transition-colors bg-[#00a65a] hover:bg-[#008f4d] text-white"
               >
-                <CartIcon />
-                {isAddingToCart ? "Agregando..." : "Agregar al carrito"}
-              </button>
+                Cotizar por WhatsApp
+              </a>
             </div>
           </div>
 
@@ -542,26 +458,6 @@ export default function ProductDetailPage({ initialProduct }: ProductDetailPageP
         </div>
       </div>
     </>
-  );
-}
-
-function CartIcon() {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      width="20"
-      height="20"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <circle cx="9" cy="21" r="1" />
-      <circle cx="20" cy="21" r="1" />
-      <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
-    </svg>
   );
 }
 
