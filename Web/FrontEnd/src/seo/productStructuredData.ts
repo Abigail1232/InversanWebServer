@@ -29,7 +29,6 @@ interface ProductStructuredData {
     "@type": "Offer";
     url: string;
     priceCurrency: "HNL";
-    price?: string;
     availability: "https://schema.org/InStock" | "https://schema.org/OutOfStock";
   };
   additionalProperty?: PropertyValue[];
@@ -48,7 +47,6 @@ export function buildProductStructuredData(
   const description =
     cleanPlainText(product.description) || cleanPlainText(seo.description);
   const url = new URL(buildProductUrl(product), siteUrl).toString();
-  const price = Number(product.price);
   const stock = Number(availabilityStock);
   const brand = cleanPlainText(product.brand);
   const sku = cleanPlainText(product.id);
@@ -71,7 +69,6 @@ export function buildProductStructuredData(
         ? "https://schema.org/InStock"
         : "https://schema.org/OutOfStock",
   };
-  if (Number.isFinite(price)) offer.price = price.toFixed(2);
 
   const structuredData: ProductStructuredData = {
     "@context": "https://schema.org",

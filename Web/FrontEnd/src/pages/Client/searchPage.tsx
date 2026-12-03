@@ -1,3 +1,4 @@
+import { WHATSAPP_URL } from "../../config/site";
 import { useState, useRef, useEffect } from "react";
 import { Typography, message } from "antd";
 import RelatedProductCard from "../../components/product/RelatedProductCard";
@@ -683,7 +684,7 @@ export default function SearchPage() {
       </div>
 
       <a
-        href="https://wa.me/50425501234"
+        href={WHATSAPP_URL}
         id="btn-whatsapp"
         target="_blank"
         rel="noopener noreferrer"

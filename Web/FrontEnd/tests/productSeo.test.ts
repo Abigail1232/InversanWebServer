@@ -244,7 +244,6 @@ test("builds public Product and Offer structured data from the displayed product
     "@type": "Offer",
     url: data.url,
     priceCurrency: "HNL",
-    price: "4400.00",
     availability: "https://schema.org/InStock",
   });
   assert.deepEqual(data.additionalProperty, [
@@ -255,6 +254,7 @@ test("builds public Product and Offer structured data from the displayed product
     { "@type": "PropertyValue", name: "Índice de velocidad", value: "H" },
   ]);
   assert.equal("itemCondition" in data.offers, false);
+  assert.equal("price" in data.offers, false);
 
   const soldOut = buildProductStructuredData(
     { ...structuredProduct, stock: 0 },

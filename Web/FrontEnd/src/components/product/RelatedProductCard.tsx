@@ -1,5 +1,5 @@
 import type { RelatedProduct } from "../../types/product";
-import DiscountBadge from "../ui/DiscountBadge";
+import { WHATSAPP_URL } from "../../config/site";
 import { buildProductImageUrl } from "../../config/api";
 import { Link } from "react-router-dom";
 import { buildProductSeo, buildProductUrl } from "../../seo/productSeo";
@@ -9,44 +9,9 @@ interface Props {
   displayMode?: "porcentaje" | "precio_tachado";
 }
 
-export default function RelatedProductCard({
-  product,
-  displayMode = "precio_tachado",
-}: Props) {
-  const discountPercent = Number(product.discountPercent ?? 0);
-  const currentPrice = Number(product.price ?? 0);
-  const fallbackOriginalPrice =
-    discountPercent > 0 && currentPrice > 0 && discountPercent < 100
-      ? currentPrice / (1 - discountPercent / 100)
-      : undefined;
-  const originalPriceCandidate = Number(
-    product.originalPrice ??
-    product.precio_anterior ??
-      fallbackOriginalPrice,
-  );
-  const originalPrice =
-    Number.isFinite(originalPriceCandidate) &&
-    originalPriceCandidate > currentPrice
-      ? originalPriceCandidate
-      : undefined;
-
-  const hasDiscount = discountPercent > 0;
-  const showStrikethrough =
-    hasDiscount &&
-    typeof originalPrice === "number" &&
-    displayMode === "precio_tachado";
-  const showPercentage =
-    hasDiscount &&
-    displayMode === "porcentaje";
+export default function RelatedProductCard({ product }: Props) {
   const productUrl = buildProductUrl(product);
   const productHeading = buildProductSeo(product).heading;
-
-  // Formateador de moneda común para consistencia
-  const formatPrice = (value: number) =>
-    value.toLocaleString("es-HN", {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    });
 
   return (
     <div className="bg-white border border-[#c7cad0] rounded-[14px] overflow-hidden flex flex-col h-full shadow-sm">
@@ -97,25 +62,9 @@ export default function RelatedProductCard({
           </Link>
         </div>
 
-        {/* Bloque de Precios - Empujado al fondo para alineación horizontal */}
-        <div className="flex flex-col justify-end mt-auto">
-          {/* Espacio para Descuento (Altura fija para mantener simetría) */}
-          <div className="h-5 md:h-7 flex items-center gap-2 mb-1">
-            {showStrikethrough ? (
-              <span className="text-xs md:text-base text-[#9ca3af] line-through">
-                Lps {formatPrice(originalPrice!)}
-              </span>
-            ) : showPercentage ? (
-              <DiscountBadge percent={parseFloat(discountPercent.toFixed(0))} />
-            ) : (
-              /* Div invisible para mantener el espacio cuando no hay oferta */
-              <div className="invisible text-xs md:text-base">&nbsp;</div>
-            )}
-          </div>
-
-          {/* Precio Principal con 2 decimales siempre */}
+        <div className="mt-auto pt-4">
           <p className="text-lg md:text-2xl font-semibold text-[#1a1a1a] leading-none">
-            Lps {formatPrice(currentPrice)}
+            Por cotizar
           </p>
         </div>
 
@@ -133,6 +82,15 @@ export default function RelatedProductCard({
               : "Sin stock en esta sucursal"}
           </p>
         </div>
+
+        <a
+          href={WHATSAPP_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="w-full mt-3 bg-[#00a65a] hover:bg-[#008f4d] text-white font-bold text-sm md:text-base py-2.5 px-2 rounded-[10px] transition-colors text-center"
+        >
+          Cotizar por WhatsApp
+        </a>
 
         {/* Botón de acción */}
         <Link

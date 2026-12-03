@@ -646,14 +646,11 @@ export function createSsrServer({
       }
 
       if (pathname === "/google-merchant.xml" || pathname === "/merchant-feed.xml") {
-        const catalog = await getCachedSeoJson("catalog");
-        if (!catalog || !Array.isArray(catalog.products)) {
-          throw new Error("La API SEO respondió con un catálogo inválido.");
-        }
+        // El catálogo se cotiza por WhatsApp: no anunciar precios ocultos en Google.
         send(200, {
           "Content-Type": "application/xml; charset=utf-8",
           "Cache-Control": "public, max-age=300",
-        }, buildMerchantFeed(catalog, siteUrl, apiBase));
+        }, buildMerchantFeed({ products: [] }, siteUrl, apiBase));
         return;
       }
 

@@ -211,7 +211,9 @@ test("SSR product routing returns HTML, canonical redirects, and real error stat
     assert.equal((html.match(/<h1\b/g) ?? []).length, 1);
     assert.match(html, /alt="Inversan Logo"/);
     assert.match(html, /Política de Devoluciones/);
-    assert.match(html, /Lps\.[\s\S]*?4,400\.00[\s\S]*?c\/u/);
+    assert.match(html, /Por cotizar/);
+    assert.match(html, /href="https:\/\/wa\.me\/50495240039"[^>]*>Cotizar por WhatsApp<\/a>/);
+    assert.doesNotMatch(html, /Lps\./);
     assert.match(html, /Agotado temporalmente/);
     assert.match(html, /Llanta para todo terreno/);
     assert.match(html, /\\u003c\/script\\u003e/);
@@ -232,7 +234,7 @@ test("SSR product routing returns HTML, canonical redirects, and real error stat
     );
     assert.equal(structuredData.offers["@type"], "Offer");
     assert.equal(structuredData.offers.priceCurrency, "HNL");
-    assert.equal(structuredData.offers.price, "4400.00");
+    assert.equal("price" in structuredData.offers, false);
     assert.equal(
       structuredData.offers.availability,
       "https://schema.org/OutOfStock",
@@ -257,8 +259,9 @@ test("SSR product routing returns HTML, canonical redirects, and real error stat
       structuredData.offers.availability,
       "https://schema.org/InStock",
     );
-    assert.equal(structuredData.offers.price, "3500.00");
-    assert.match(html, /3,500\.00/);
+    assert.equal("price" in structuredData.offers, false);
+    assert.match(html, /Por cotizar/);
+    assert.doesNotMatch(html, /3,500\.00/);
   });
 
   await context.test("redirects a wrong slug and legacy URL to the current canonical URL", async () => {
@@ -304,6 +307,9 @@ test("SSR product routing returns HTML, canonical redirects, and real error stat
       /<h1[^>]*>Llantas(?:\s*<!-- -->)?205\/55R16(?:<!-- -->)? en Honduras<\/h1>/,
     );
     assert.match(html, /href="\/llantas\/roadx-205-55-r16-rxmotion-124"/);
+    assert.match(html, /Por cotizar/);
+    assert.match(html, /href="https:\/\/wa\.me\/50495240039"[^>]*>Cotizar por WhatsApp<\/a>/);
+    assert.doesNotMatch(html, /Lps/);
 
     const missing = await fetch(`${baseUrl}/llantas/999-99-r99`);
     assert.equal(missing.status, 404);
@@ -321,6 +327,9 @@ test("SSR product routing returns HTML, canonical redirects, and real error stat
     assert.match(html, /<h1[^>]*>Llantas para Toyota Hilux 2023<\/h1>/);
     assert.match(html, /registradas como compatibles/);
     assert.match(html, /href="\/llantas\/roadx-205-55-r16-rxmotion-124"/);
+    assert.match(html, /Por cotizar/);
+    assert.match(html, /href="https:\/\/wa\.me\/50495240039"[^>]*>Cotizar por WhatsApp<\/a>/);
+    assert.doesNotMatch(html, /Lps/);
   });
 
   await context.test("renders home Organization and configured TireShop structured data", async () => {
@@ -380,11 +389,12 @@ test("SSR product routing returns HTML, canonical redirects, and real error stat
     assert.match(feed.headers.get("content-type"), /application\/xml/);
     const feedXml = await feed.text();
     assert.match(feedXml, /<rss version="2\.0"/);
-    assert.match(feedXml, /<g:price>4400\.00 HNL<\/g:price>/);
-    assert.match(feedXml, /<g:availability>out_of_stock<\/g:availability>/);
-    assert.match(feedXml, /<g:link>https:\/\/grupoinversan\.com\/llantas\/roadx-265-65-r17-rxmotion-123<\/g:link>/);
-    assert.match(feedXml, /<g:image_link>https:\/\/api\.grupoinversan\.com\/public\/tire\.jpg<\/g:image_link>/);
+    assert.doesNotMatch(feedXml, /<item>|<g:price>/);
     assert.doesNotMatch(feedXml, /price_cost|<g:gtin>|<g:mpn>|<g:condition>/);
+
+    const aliasFeed = await fetch(`${baseUrl}/merchant-feed.xml`);
+    assert.equal(aliasFeed.status, 200);
+    assert.equal(await aliasFeed.text(), feedXml);
   });
 
   await context.test("emits google site verification only when configured", async () => {

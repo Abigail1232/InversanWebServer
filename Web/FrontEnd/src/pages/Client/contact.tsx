@@ -3,6 +3,7 @@ import { MapPin, Send, Phone, Clock, ChevronDown, Mail } from 'lucide-react';
 import { Select, Card, Typography } from 'antd';
 import { CheckCircleOutlined } from '@ant-design/icons';
 import { API_BASE_URL } from '../../config/api';
+import { CONTACT_PHONE, WHATSAPP_URL } from '../../config/site';
 
 type Departamento = {
   nombre_departamento: string;
@@ -154,8 +155,7 @@ useEffect(() => {
 
   // Correo / teléfono (si existen por sucursal en DB; si no, defaults sin romper UI)
   const correo = selectedBranch?.correo || 'inversanhn@hotmail.com';
-  const telefono = selectedBranch?.telefono || '+50495240039';
-  const whatsapp = selectedBranch?.whatsapp || '50425501234';
+  const telefono = CONTACT_PHONE;
 
   // Horarios (si existen por sucursal en DB; si no, defaults)
   const horarioLunesViernes = selectedBranch?.horario?.lunes_a_viernes || '7:30 AM - 5:00 PM';
@@ -340,7 +340,7 @@ useEffect(() => {
               </Typography.Paragraph>
 
               <a
-                href={`https://wa.me/${whatsapp}`}
+                href={WHATSAPP_URL}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-2 bg-[#25d366] hover:bg-[#1ebe5d] text-white font-bold text-base px-4 py-3 rounded-[10px] shadow-md transition-colors"

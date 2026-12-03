@@ -59,6 +59,121 @@ function allowOneBranch(branchId = 3) {
   prisma.sucursal.findMany = async () => [];
 }
 
+test("custom attendance penalties preserve entry time and editing access", async (t) => {
+  const original = {
+    id_asistencia: 5, id_usuario: 7, id_sucursal: 3,
+    fecha: new Date("2026-09-26T00:00:00.000Z"),
+    hora_entrada: "07:29", horas_faltadas: 0, categoria: "puntual",
+    observacion: "Salida a la 1",
+    usuario: { id_usuario: 7, usuario: "empleado", primer_nombre: "Ana" },
+    sucursal: { id_sucursal: 3, nombre: "Central" },
+  };
+  let current;
+  let written;
+  const request = (body, userPrivileges = ["ASI_EDITAR"]) => ({
+    user: { id_usuario: 12 }, userPrivileges, params: { idAsistencia: "5" }, body,
+  });
+  const reset = () => {
+    allowOneBranch(3);
+    current = { ...original };
+    written = undefined;
+    prisma.asistencia.findUnique = async () => current;
+    prisma.asistencia.update = async ({ data }) => {
+      written = data;
+      return { ...current, ...data };
+    };
+  };
+
+  await t.test("accepts each whole hour from 1 to 8 without accepting an altered entry time", async () => {
+    for (let hours = 1; hours <= 8; hours++) {
+      reset();
+      const res = createResponse();
+      await attendanceController.updateAttendance(request({ horas_personalizadas: hours, hora_entrada: "13:00" }), res);
+      assert.equal(res.statusCode, 200);
+      assert.equal(written.hora_entrada, "07:29");
+      assert.equal(written.horas_faltadas, hours);
+      assert.equal(written.categoria, "personalizada");
+      assert.equal(written.observacion, "Salida a la 1");
+      assert.equal(written.actualizado_por, 12);
+      assert.equal(res.body.data.horas_faltadas, hours);
+    }
+  });
+
+  await t.test("rejects invalid custom hours before writing", async () => {
+    for (const hours of [0, 9, -1, 1.5, "4", "", false, [], {}]) {
+      reset();
+      const res = createResponse();
+      await attendanceController.updateAttendance(request({ horas_personalizadas: hours }), res);
+      assert.equal(res.statusCode, 400);
+      assert.equal(written, undefined);
+    }
+  });
+
+  await t.test("requires editing privilege and the assigned branch for custom penalties", async () => {
+    reset();
+    let res = createResponse();
+    await attendanceController.updateAttendance(request({ horas_personalizadas: 4 }, ["ASI_MARCAR"]), res);
+    assert.equal(res.statusCode, 403);
+    assert.equal(written, undefined);
+    current.id_sucursal = 4;
+    res = createResponse();
+    await attendanceController.updateAttendance(request({ horas_personalizadas: 4 }), res);
+    assert.equal(res.statusCode, 403);
+    assert.equal(written, undefined);
+  });
+
+  await t.test("retains custom hours when editing only observations and explicitly restores automatic calculation", async () => {
+    reset();
+    current = { ...current, categoria: "personalizada", horas_faltadas: 4 };
+    let res = createResponse();
+    await attendanceController.updateAttendance(request({ hora_entrada: "07:29", observacion: "Salida anticipada" }), res);
+    assert.equal(res.statusCode, 200);
+    assert.equal(written.horas_faltadas, 4);
+    assert.equal(written.observacion, "Salida anticipada");
+    res = createResponse();
+    await attendanceController.updateAttendance(request({ hora_entrada: "07:29", horas_personalizadas: null }), res);
+    assert.equal(res.statusCode, 200);
+    assert.equal(written.horas_faltadas, 0);
+    assert.equal(written.categoria, "puntual");
+  });
+
+  await t.test("reports sum custom penalties and keep arrival ranges based on the real entry", async () => {
+    reset();
+    const employee = { id_usuario: 7, usuario: original.usuario, sucursal: original.sucursal };
+    prisma.empleado_Sucursal.findMany = async ({ where }) => where.id_usuario !== undefined ? [{ id_sucursal: 3 }] : [employee];
+    prisma.asistencia.findMany = async () => [
+      { ...original, categoria: "personalizada", horas_faltadas: 4 },
+      { ...original, categoria: "personalizada", hora_entrada: "07:33", horas_faltadas: 3 },
+    ];
+    const res = createResponse();
+    await attendanceController.getAttendanceReports({
+      user: { id_usuario: 12 }, userPrivileges: ["ASI_REPORTES"],
+      query: { id_sucursal: "3", fecha_inicio: "2026-09-01", fecha_fin: "2026-09-30" },
+    }, res);
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body[0].horas_faltadas, 7);
+    assert.equal(res.body[0].rango_7_31_7_39, 1);
+    assert.equal(res.body[0].rango_7_40_7_49, 0);
+    assert.equal(res.body[0].desde_7_50, 0);
+  });
+
+  await t.test("saving daily attendance keeps custom hours when the entry has not changed", async () => {
+    reset();
+    current = { ...current, categoria: "personalizada", horas_faltadas: 4 };
+    prisma.empleado_Sucursal.findMany = async ({ where }) => where.id_sucursal ? [{ id_usuario: 7 }] : [{ id_sucursal: 3 }];
+    prisma.asistencia.findMany = async () => [current];
+    const res = createResponse();
+    await attendanceController.markAttendance({
+      user: { id_usuario: 12 }, userPrivileges: ["ASI_MARCAR", "ASI_EDITAR"],
+      body: { id_sucursal: 3, asistencias: [{ id_usuario: 7, hora_entrada: "07:29", observacion: "Salida a la 1" }] },
+    }, res);
+    assert.equal(res.statusCode, 200);
+    assert.equal(written.horas_faltadas, 4);
+    assert.equal(written.categoria, "personalizada");
+    assert.equal(written.hora_entrada, "07:29");
+  });
+});
+
 test("attendance controller enforces branch and self-service access", async (t) => {
   await t.test("biometric endpoints are disabled unless BIOMETRIC_ENABLED is exactly true", async () => {
     const previous = process.env.BIOMETRIC_ENABLED;

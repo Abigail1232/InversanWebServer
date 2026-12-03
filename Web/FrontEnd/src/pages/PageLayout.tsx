@@ -1,3 +1,4 @@
+import { WHATSAPP_URL } from "../config/site";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
 import ShoppingHeader from "../components/Header";
@@ -182,7 +183,7 @@ export default function PageLayout({
       {/* WhatsApp FAB - Solo visible para clientes (User y Mayoreo) */}
       {showWhatsApp && (
         <a
-          href="https://wa.me/50495240039?text=Hola%20INVERSAN%2C%20me%20gustaría%20más%20información"
+          href={WHATSAPP_URL}
           target="_blank"
           rel="noopener noreferrer"
           aria-label="Contáctanos por WhatsApp"
