@@ -433,7 +433,9 @@ async function markAttendance(req, res) {
           continue;
         }
 
-        const penalty = calculateAttendancePenalty(item.horaEntrada);
+        const penalty = existing?.categoria === "personalizada" && existing.hora_entrada === item.horaEntrada
+          ? { horas_faltadas: existing.horas_faltadas, categoria: existing.categoria }
+          : calculateAttendancePenalty(item.horaEntrada);
         const data = {
           hora_entrada: item.horaEntrada,
           horas_faltadas: penalty.horas_faltadas,
@@ -551,9 +553,12 @@ async function getAttendanceReports(req, res) {
 
     for (const row of asistencias) {
       const item = grouped.get(row.id_usuario);
-      if (row.categoria === "penalizacion_1h") item.rango_7_31_7_39 += 1;
-      if (row.categoria === "penalizacion_2h") item.rango_7_40_7_49 += 1;
-      if (row.categoria === "falta_jornada") item.desde_7_50 += 1;
+      const arrivalCategory = row.categoria === "personalizada"
+        ? calculateAttendancePenalty(row.hora_entrada).categoria
+        : row.categoria;
+      if (arrivalCategory === "penalizacion_1h") item.rango_7_31_7_39 += 1;
+      if (arrivalCategory === "penalizacion_2h") item.rango_7_40_7_49 += 1;
+      if (arrivalCategory === "falta_jornada") item.desde_7_50 += 1;
       item.horas_faltadas += row.horas_faltadas || 0;
       item.registros += 1;
     }
@@ -624,17 +629,17 @@ async function updateAttendance(req, res) {
     }
 
     const idAsistencia = parseId(req.params.idAsistencia);
-    const horaEntrada = String(req.body.hora_entrada || "").trim();
+    const horasPersonalizadas = req.body.horas_personalizadas;
+    const isCustom = horasPersonalizadas !== undefined && horasPersonalizadas !== null;
+    if (isCustom && (!Number.isInteger(horasPersonalizadas) || horasPersonalizadas < 1 || horasPersonalizadas > 8)) {
+      return res.status(400).json({ error: "Seleccione entre 1 y 8 horas para la penalización personalizada" });
+    }
     const observacion = typeof req.body.observacion === "string" && req.body.observacion.trim()
       ? req.body.observacion.trim()
       : null;
 
     if (!idAsistencia) {
       return res.status(400).json({ error: "Asistencia inválida" });
-    }
-
-    if (!isValidHour(horaEntrada)) {
-      return res.status(400).json({ error: "Hora inválida. Use formato HH:mm" });
     }
 
     const actual = await prisma.asistencia.findUnique({
@@ -649,14 +654,24 @@ async function updateAttendance(req, res) {
       return res.status(403).json({ error: "No tiene acceso a esta sucursal" });
     }
 
-    const penalty = calculateAttendancePenalty(horaEntrada);
+    // Una penalización personalizada nunca modifica la hora real de entrada.
+    const horaEntrada = isCustom ? actual.hora_entrada : String(req.body.hora_entrada || "").trim();
+    if (!isValidHour(horaEntrada)) {
+      return res.status(400).json({ error: "Hora inválida. Use formato HH:mm" });
+    }
+    const keepCustom = horasPersonalizadas === undefined && actual.categoria === "personalizada" && horaEntrada === actual.hora_entrada;
+    const penalty = isCustom
+      ? { horas_faltadas: horasPersonalizadas, categoria: "personalizada" }
+      : keepCustom
+        ? { horas_faltadas: actual.horas_faltadas, categoria: actual.categoria }
+        : calculateAttendancePenalty(horaEntrada);
     const updated = await prisma.asistencia.update({
       where: { id_asistencia: idAsistencia },
       data: {
         hora_entrada: horaEntrada,
         horas_faltadas: penalty.horas_faltadas,
         categoria: penalty.categoria,
-        observacion,
+        observacion: req.body.observacion === undefined ? actual.observacion : observacion,
         actualizado_por: req.user.id_usuario,
       },
       include: {

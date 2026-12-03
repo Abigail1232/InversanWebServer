@@ -1,10 +1,12 @@
-import { Button, Tag } from "antd";
+import { Button, Popover, Tag } from "antd";
+import { EyeOutlined } from "@ant-design/icons";
 import dayjs from "dayjs";
 import type { AttendanceRecord } from "../api/attendance/attendance";
 
 const weekDays = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
 
 function getPenaltyLabel(categoria: string, horas: number) {
+  if (categoria === "personalizada") return `${horas} ${horas === 1 ? "hora faltada" : "horas faltadas"}`;
   if (categoria === "puntual") return "Puntual";
   if (categoria === "penalizacion_1h") return "1 hora faltada";
   if (categoria === "penalizacion_2h") return "2 horas faltadas";
@@ -14,6 +16,7 @@ function getPenaltyLabel(categoria: string, horas: number) {
 }
 
 function getPenaltyColor(categoria: string) {
+  if (categoria === "personalizada") return "orange";
   if (categoria === "puntual") return "green";
   if (categoria === "penalizacion_1h") return "gold";
   if (categoria === "penalizacion_2h") return "orange";
@@ -79,15 +82,28 @@ export default function WeeklyAttendanceReport({
                         <div className="min-h-[56px]" />
                       ) : day.record ? (
                         <div className="space-y-2">
-                          <Tag color={getPenaltyColor(day.record.categoria)}>
+                          <Tag color={getPenaltyColor(day.record.categoria)} title={day.record.categoria === "personalizada" ? "Penalización personalizada" : undefined}>
                             {getPenaltyLabel(day.record.categoria, day.record.horas_faltadas)}
                           </Tag>
                           <div className="text-lg font-bold text-[#003E7B]">{day.record.hora_entrada}</div>
                           <div className="text-xs text-slate-500">Horas faltadas: {day.record.horas_faltadas}</div>
-                          {canEdit && onEdit && (
-                            <Button size="small" onClick={() => onEdit(day.record!)}>
-                              Editar
-                            </Button>
+                          {((canEdit && onEdit) || day.record.observacion?.trim()) && (
+                            <div className="flex items-center justify-center gap-2">
+                              {canEdit && onEdit && (
+                                <Button size="small" onClick={() => onEdit(day.record!)}>
+                                  Editar
+                                </Button>
+                              )}
+                              {day.record.observacion?.trim() && (
+                                <Popover
+                                  title="Observaciones"
+                                  trigger="click"
+                                  content={<p className="max-w-xs whitespace-pre-wrap break-words">{day.record.observacion}</p>}
+                                >
+                                  <Button size="small" icon={<EyeOutlined />} aria-label={`Ver observaciones del ${dayjs(day.date).format("DD/MM/YYYY")}`} />
+                                </Popover>
+                              )}
+                            </div>
                           )}
                         </div>
                       ) : (

@@ -31,6 +31,7 @@ function formatAttendanceDate(value: string) {
 }
 
 function getPenaltyLabel(categoria: string, horas: number) {
+  if (categoria === "personalizada") return `Penalización personalizada: ${horas} ${horas === 1 ? "hora" : "horas"}`;
   if (categoria === "puntual") return "Puntual";
   if (categoria === "penalizacion_1h") return "Penalización 1 hora";
   if (categoria === "penalizacion_2h") return "Penalización 2 horas";
@@ -40,6 +41,7 @@ function getPenaltyLabel(categoria: string, horas: number) {
 }
 
 function getPenaltyColor(categoria: string) {
+  if (categoria === "personalizada") return "orange";
   if (categoria === "puntual") return "green";
   if (categoria === "penalizacion_1h") return "gold";
   if (categoria === "penalizacion_2h") return "orange";

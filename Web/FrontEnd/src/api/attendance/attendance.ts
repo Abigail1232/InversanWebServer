@@ -156,6 +156,7 @@ export async function getUserAttendanceRecords(params: {
 export async function updateAttendanceRecord(params: {
   id_asistencia: number;
   hora_entrada: string;
+  horas_personalizadas?: number | null;
   observacion?: string | null;
 }): Promise<AttendanceRecord> {
   const { id_asistencia, ...payload } = params;

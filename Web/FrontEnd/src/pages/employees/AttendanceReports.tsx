@@ -30,6 +30,8 @@ export default function AttendanceReports() {
   const [editRecord, setEditRecord] = useState<AttendanceRecord | null>(null);
   const [editHour, setEditHour] = useState("");
   const [editObservation, setEditObservation] = useState("");
+  const [customPenalty, setCustomPenalty] = useState(false);
+  const [customHours, setCustomHours] = useState<number | undefined>();
   const [savingEdit, setSavingEdit] = useState(false);
 
   const branchOptions = useMemo(
@@ -116,6 +118,8 @@ export default function AttendanceReports() {
     setEditRecord(record);
     setEditHour(record.hora_entrada);
     setEditObservation(record.observacion || "");
+    setCustomPenalty(record.categoria === "personalizada");
+    setCustomHours(record.categoria === "personalizada" ? record.horas_faltadas : undefined);
   };
 
   const handleSaveEdit = async () => {
@@ -124,12 +128,17 @@ export default function AttendanceReports() {
       msg.warning("Ingrese una hora válida");
       return;
     }
+    if (customPenalty && (!customHours || customHours < 1 || customHours > 8)) {
+      msg.warning("Seleccione la cantidad de horas a penalizar");
+      return;
+    }
 
     setSavingEdit(true);
     try {
       await updateAttendanceRecord({
         id_asistencia: editRecord.id_asistencia,
         hora_entrada: editHour,
+        horas_personalizadas: customPenalty ? customHours : null,
         observacion: editObservation || null,
       });
       msg.success("Registro actualizado correctamente");
@@ -298,11 +307,37 @@ export default function AttendanceReports() {
           </div>
           <div>
             <label className="mb-2 block text-sm font-semibold text-slate-700">Hora entrada</label>
-            <Input type="time" value={editHour} onChange={(event) => setEditHour(event.target.value)} />
+            <Input type="time" value={editHour} disabled={customPenalty || savingEdit} onChange={(event) => setEditHour(event.target.value)} />
+          </div>
+          <div>
+            <Button
+              disabled={savingEdit}
+              onClick={() => {
+                setCustomPenalty(!customPenalty);
+                setEditHour(editRecord?.hora_entrada || "");
+              }}
+            >
+              {customPenalty ? "Usar cálculo por hora de entrada" : "Poner personalizado"}
+            </Button>
+            {customPenalty && (
+              <div className="mt-3">
+                <label className="mb-2 block text-sm font-semibold text-slate-700">Horas a penalizar</label>
+                <Select
+                  className="w-full"
+                  aria-label="Horas a penalizar"
+                  placeholder="Seleccione de 1 a 8 horas"
+                  value={customHours}
+                  disabled={savingEdit}
+                  onChange={setCustomHours}
+                  options={Array.from({ length: 8 }, (_, index) => ({ value: index + 1, label: `${index + 1} ${index === 0 ? "hora" : "horas"}` }))}
+                />
+                <p className="mt-2 text-xs text-slate-500">Este será el total de horas penalizadas del día. La hora de entrada se conserva.</p>
+              </div>
+            )}
           </div>
           <div>
             <label className="mb-2 block text-sm font-semibold text-slate-700">Observación</label>
-            <Input.TextArea rows={3} value={editObservation} onChange={(event) => setEditObservation(event.target.value)} />
+            <Input.TextArea rows={3} maxLength={255} value={editObservation} disabled={savingEdit} onChange={(event) => setEditObservation(event.target.value)} />
           </div>
         </div>
       </Modal>
